@@ -1,12 +1,9 @@
-# Firewall Configuration (gns3-ubuntu-1)
+# Edge Router + Firewall Configuration (gns3-ubuntu-1)
 # Connected to all subnets via /30 networks
 
-# Connection to EdgeRouter (10.20.17.16/30)
+# Connection to NAT/Internet
 auto eth0
-iface eth0 inet static
-	address 10.20.17.16
-	netmask 255.255.255.252
-	gateway 10.20.17.17
+iface eth0 inet dhcp
 
 # Connection to RouterMahasiswa (10.20.17.0/30)
 auto eth1
@@ -101,6 +98,9 @@ up iptables -A FORWARD -s 10.20.8.0/22 -d 10.20.14.0/24 -p tcp --dport 80 -j ACC
 up iptables -A FORWARD -s 10.20.8.0/22 -d 10.20.14.0/24 -p tcp --dport 443 -j ACCEPT
 up iptables -A FORWARD -s 10.20.8.0/22 -d 10.20.14.0/24 -p tcp --dport 8080 -j ACCEPT
 
+# BLOCK Mahasiswa -> Akademik SSH (only HTTP/HTTPS allowed)
+up iptables -A FORWARD -s 10.20.8.0/22 -d 10.20.14.0/24 -p tcp --dport 22 -j DROP
+
 # BLOCK Mahasiswa -> Admin
 up iptables -A FORWARD -s 10.20.8.0/22 -d 10.20.16.0/24 -j DROP
 
@@ -125,7 +125,11 @@ up iptables -A FORWARD -s 10.20.14.0/24 -d 10.20.8.0/22 -p icmp -j ACCEPT
 # Akademik -> IoT (untuk keperluan riset dan pengembangan)
 up iptables -A FORWARD -s 10.20.14.0/24 -d 10.20.15.0/24 -j ACCEPT
 
-# BLOCK Akademik -> Admin (kecuali port tertentu jika diperlukan)
+# Akademik -> Admin SSH (ALLOW untuk administrasi)
+up iptables -A FORWARD -s 10.20.14.0/24 -d 10.20.16.0/24 -p tcp --dport 22 -j ACCEPT
+up iptables -A FORWARD -s 10.20.14.0/24 -d 10.20.16.0/24 -p icmp -j ACCEPT
+
+# BLOCK Akademik -> Admin (selain SSH dan ICMP)
 up iptables -A FORWARD -s 10.20.14.0/24 -d 10.20.16.0/24 -j DROP
 
 # ===========================
@@ -172,9 +176,9 @@ up iptables -A FORWARD -s 10.20.12.0/23 -d 10.20.15.0/24 -j DROP
 up iptables -A FORWARD -s 10.20.12.0/23 -d 10.20.16.0/24 -j DROP
 
 # ===========================
-# NAT sudah di-handle oleh EdgeRouter
-# Firewall hanya melakukan filtering
+# NAT for Internet Access
 # ===========================
+up iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE -s 10.20.0.0/16
 
 # ===========================
 # LOGGING (Optional - untuk monitoring)
